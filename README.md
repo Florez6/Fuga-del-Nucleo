@@ -68,5 +68,5 @@ Combina láseres, zonas de interferencia, daño y **4 centinelas** con mayor vel
 ## Creadores
 | Nombre | Código | Correo UTP | Usuario GitHub |
 | :--- | :--- | :--- | :--- |
-| [Nombre Completo Integrante 1] | [Código 1] | [correo1@utp.edu.co] | [@usuario1] |
+| [Steven Florez] | [1088275548] | [s.florez6@utp.edu.co] | [Florez6] |
 | [Nombre Completo Integrante 2] | [Código 2] | [correo2@utp.edu.co] | [@usuario2] |
