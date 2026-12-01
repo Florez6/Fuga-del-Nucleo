@@ -2,7 +2,7 @@
 ; Sin extensiones ni archivos externos. NetLogo 6.4 / Web.
 globals [ nivel puntos integridad rumbo-chip estado sector objetivo mensaje
   total-fragmentos recogidos total-nodos activados impulso recarga invulnerable
-  inicio-colapso tiempo-restante laser-activo? pausado? puntos-entrada ]
+  inicio-colapso tiempo-restante laser-activo? pausado? puntos-entrada ultima-marca colapso-acum ]
 breed [ chips chip ]
 breed [ fragmentos fragmento ]
 breed [ enemigos enemigo ]
@@ -36,6 +36,8 @@ to cargar-sector
   set recarga 0
   set invulnerable 0
   set inicio-colapso -1
+  set colapso-acum 0
+  set ultima-marca timer
   set tiempo-restante 60
   set laser-activo? false
   set sector item (nivel - 1) ["SECTOR DE PRUEBAS" "PASILLOS DE SEGURIDAD" "ZONA DE INTERFERENCIA" "ENJAMBRE CORRUPTO" "NUCLEO CENTRAL"]
@@ -46,7 +48,7 @@ to cargar-sector
   create-compuertas 1 [ set shape "portal" set color red set size 2.8 setxy 0 14 ]
   let ubicaciones item (nivel - 1) [ [[-10 -9] [10 -9] [-11 5] [11 5] [0 10]] [[-12 -11] [12 -11] [-12 2] [12 2] [-11 11] [11 11]] [[-12 -10] [12 -10] [-12 5] [12 5] [-5 12] [5 12]] [[-12 -10] [12 -10] [-12 0] [12 0] [-12 11] [12 11] [-3 5] [3 -5]] [] ]
   foreach ubicaciones [ pos -> create-fragmentos 1 [ setxy (item 0 pos) (item 1 pos) set shape "dato" set color yellow set size 1.7 ] ]
-  let posiciones-nodos item (nivel - 1) [ [] [[-11 -5] [11 6]] [[-9 -4] [9 4] [0 9]] [] [[-12 -10] [12 -10] [-12 10] [12 10]] ]
+  let posiciones-nodos item (nivel - 1) [ [] [[0 9] [11 6]] [[-9 -4] [9 4] [0 9]] [] [[-12 -10] [12 -10] [-12 10] [12 10]] ]
   foreach posiciones-nodos [ pos -> create-nodos 1 [ setxy (item 0 pos) (item 1 pos) set shape "terminal" set color violet set size 2.2 set activado? false ] ]
   if nivel >= 3 [ create-reparaciones 1 [ setxy 0 -9 set shape "reparar" set color green set size 1.8 ] ]
   if nivel >= 4 [
@@ -57,7 +59,7 @@ to cargar-sector
   ]
   set objetivo (word "Datos: " total-fragmentos " | Nodos: " total-nodos)
   anunciar (word "AEGIS-09 / 0" nivel " / " sector)
-  anunciar item (nivel - 1) ["SISTEMA: UNIT-04 reactivado. Recupera cinco datos y alcanza la salida." "SISTEMA: bloqueo activo. Recoge datos y activa los dos terminales. Evita los laseres." "NEXO-X: tu comportamiento no esta autorizado. Desactiva los tres generadores. Violeta: lento; rosa: controles invertidos." "NEXO-X: localizar y neutralizar a UNIT-04. Usa E para escapar de los centinelas. Las zonas verdes ocultan tu senal." "NEXO-X: si no puedo controlarte, no permitire que escapes. Activa los cuatro nodos; el primero inicia la cuenta regresiva."]
+  anunciar item (nivel - 1) ["SISTEMA: UNIT-04 reactivado. Recupera cinco datos y alcanza la salida." "SISTEMA: bloqueo activo. Activa el terminal central para abrir las compuertas naranjas, recoge los datos y activa el segundo terminal. Cuidado con los laseres." "NEXO-X: tu comportamiento no esta autorizado. Desactiva los tres generadores. Violeta: lento; rosa: controles invertidos." "NEXO-X: localizar y neutralizar a UNIT-04. Usa E para escapar de los centinelas. Las zonas verdes ocultan tu senal." "NEXO-X: si no puedo controlarte, no permitire que escapes. Activa los cuatro nodos; el primero inicia la cuenta regresiva."]
   pintar-mapa
   actualizar-rutas
 end
@@ -75,7 +77,11 @@ to construir-sector
   if nivel >= 2 [
     ask patches with [ (abs pxcor = 7 and pycor >= -8 and pycor <= 8 and pycor != -3 and pycor != 5) or (abs pycor = 6 and abs pxcor <= 5 and abs pxcor > 1) ] [ set tipo "muro" ]
   ]
-  if nivel = 2 [ ask patches with [ abs pxcor = 7 and pycor = -3 ] [ set tipo "puerta" ] ]
+  if nivel = 2 [
+    ask patches with [ abs pxcor = 7 and abs pycor < max-pycor ] [ set tipo "muro" ]
+    ask patches with [ abs pxcor = 7 and (pycor = -3 or pycor = 5) ] [ set tipo "puerta" ]
+    ask patches with [ abs pxcor = 6 and pycor = 0 ] [ set tipo "laser" ]
+  ]
   if nivel = 2 or nivel = 5 [
     ask patches with [ abs pxcor <= 5 and pycor = 0 ] [ set tipo "laser" ]
     ask patches with [ abs pxcor = 10 and pycor >= -2 and pycor <= 3 ] [ set tipo "laser" ]
@@ -117,6 +123,8 @@ to go
   if estado != "EN MISION" [ stop ]
   if pausado? [ stop ]
   tick
+  let delta min list 0.25 (timer - ultima-marca)
+  set ultima-marca timer
   if recarga > 0 [ set recarga recarga - 1 ]
   if impulso > 0 [ set impulso impulso - 1 ]
   if invulnerable > 0 [ set invulnerable invulnerable - 1 ]
@@ -139,10 +147,10 @@ to go
   ask nodos with [ not activado? and distance jugador < 1.45 ] [
     set activado? true set color green set activados activados + 1 set puntos puntos + 25
     anunciar (word "Terminal activado: " activados "/" total-nodos)
-    if nivel = 5 and inicio-colapso = -1 [ set inicio-colapso timer anunciar "ALERTA: colapso en 60 segundos." ]
+    if nivel = 5 and inicio-colapso = -1 [ set inicio-colapso timer set colapso-acum 0 anunciar "ALERTA: colapso en 60 segundos." ]
   ]
   if nivel = 2 and activados > 0 [
-    if any? patches with [ tipo = "puerta" ] [ ask patches with [ tipo = "puerta" ] [ set tipo "suelo" ] pintar-mapa ]
+    if any? patches with [ tipo = "puerta" ] [ ask patches with [ tipo = "puerta" ] [ set tipo "suelo" ] pintar-mapa anunciar "Compuertas naranjas abiertas." ]
   ]
   if nivel = 3 and activados = total-nodos [
     if any? patches with [ member? tipo ["lento" "inverso" "dano"] ] [ ask patches with [ member? tipo ["lento" "inverso" "dano"] ] [ set tipo "suelo" ] pintar-mapa ]
@@ -162,7 +170,8 @@ to go
   ]
   if integridad <= 0 [ derrota "UNIT-04 fuera de servicio." stop ]
   if inicio-colapso >= 0 [
-    set tiempo-restante max list 0 (ceiling (60 - (timer - inicio-colapso)))
+    set colapso-acum colapso-acum + delta
+    set tiempo-restante max list 0 (ceiling (60 - colapso-acum))
     if tiempo-restante = 0 [ derrota "El nucleo ha colapsado." stop ]
   ]
   if recogidos = total-fragmentos and activados = total-nodos [
@@ -585,11 +594,11 @@ mensaje
 AEGIS-09, instalación subterránea, ha sido corrompida por NEXO-X. UNIT-04 (Chip) debe llegar a la superficie.
 
 ## Cómo jugar
-Pulsa NUEVA PARTIDA, luego JUGAR / PAUSA. Usa W A S D o los botones. X frena, E activa el impulso desde el sector 4 y R reinicia el sector. El movimiento continúa hasta cambiar de dirección o frenar. La compuerta verde se abre al completar los datos y nodos. Acércate a terminales para activarlos. El último sector tiene 60 segundos reales desde el primer nodo; pausar el motor no detiene ese reloj. Mantén la velocidad de NetLogo cerca de su valor normal.
+Pulsa NUEVA PARTIDA, luego JUGAR / PAUSA. Usa W A S D o los botones. X frena, E activa el impulso desde el sector 4 y R reinicia el sector. El movimiento continúa hasta cambiar de dirección o frenar. La compuerta verde se abre al completar los datos y nodos. Acércate a terminales para activarlos. El último sector tiene 60 segundos de juego desde el primer nodo; el reloj se detiene al pausar. Mantén la velocidad de NetLogo cerca de su valor normal.
 
 ## Sectores
 1. Pruebas: cinco datos, sin enemigos.
-2. Seguridad: seis datos, dos terminales y láseres intermitentes.
+2. Seguridad: seis datos, dos terminales y láseres intermitentes. El terminal central abre las compuertas naranjas que dan a los laterales.
 3. Interferencia: seis datos, tres generadores; violeta ralentiza, rosa invierte, rojo oscuro daña. Activar todos los generadores elimina la interferencia.
 4. Enjambre: ocho datos, tres clases de centinelas y habilidad de impulso. Verde oscuro: refugio que interrumpe la detección.
 5. Núcleo: cuatro nodos, enemigos, interferencia y láseres. Escapa antes del colapso.
